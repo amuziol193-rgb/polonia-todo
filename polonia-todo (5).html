@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#CC0000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Polonia ToDo">
+<title>SC Polonia Wiesbaden — Zarząd ToDo</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --red: #CC0000; --red-dark: #990000; --red-light: #ff2222;
+    --white: #ffffff; --bg: #f0f0f0; --bg2: #ffffff; --bg3: #f5f5f5;
+    --border: #ddd; --text: #1a1a1a; --text2: #444;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Barlow', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  header {
+    background: #1a1a1a; border-bottom: 3px solid var(--red);
+    padding: 0 24px; display: flex; align-items: center; gap: 20px;
+    height: 72px; position: sticky; top: 0; z-index: 100;
+  }
+  .logo-circle {
+    width: 48px; height: 48px; background: var(--red); border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Bebas Neue', sans-serif; font-size: 18px; letter-spacing: 1px; flex-shrink: 0; color: white;
+  }
+  .header-title h1 { font-family: 'Bebas Neue', sans-serif; font-size: 22px; letter-spacing: 2px; line-height: 1; color: white; }
+  .header-title p { font-size: 11px; color: #aaa; letter-spacing: 1px; text-transform: uppercase; }
+  .header-status { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 12px; color: #aaa; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #444; transition: background 0.3s; }
+  .status-dot.live { background: #22cc66; box-shadow: 0 0 8px #22cc66; }
+
+  .filter-bar { background: var(--bg2); padding: 8px 24px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--border); }
+  .filter-label { font-size: 11px; color: #999; text-transform: uppercase; letter-spacing: 1px; white-space: nowrap; margin-right: 2px; font-weight: 600; }
+
+  .stat-pill { background: var(--bg3); border: 1px solid var(--border); border-radius: 20px; padding: 6px 14px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; cursor: pointer; transition: all 0.2s; color: var(--text2); }
+  .stat-pill:hover { border-color: var(--red); color: var(--red); background: #fff0f0; }
+  .stat-pill.active { border-color: var(--red); color: var(--red); background: #fff0f0; }
+  .stat-pill.active-person { border-color: #2255cc; color: #2255cc; background: #f0f4ff; }
+  .stat-pill .count { background: var(--red); color: white; border-radius: 10px; padding: 1px 7px; font-size: 11px; min-width: 20px; text-align: center; }
+
+  main { max-width: 900px; margin: 0 auto; padding: 24px; }
+
+  .add-task-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 24px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+  .add-task-card h2 { font-family: 'Barlow Condensed', sans-serif; font-size: 16px; letter-spacing: 1px; text-transform: uppercase; color: #999; margin-bottom: 14px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .form-row.single { grid-template-columns: 1fr; }
+
+  input, select, textarea { background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; color: var(--text); padding: 10px 14px; font-family: 'Barlow', sans-serif; font-size: 14px; width: 100%; outline: none; transition: border-color 0.2s; }
+  input:focus, select:focus, textarea:focus { border-color: var(--red); background: white; }
+  input::placeholder, textarea::placeholder { color: #bbb; }
+  textarea { resize: vertical; min-height: 72px; line-height: 1.5; }
+
+  .btn-add { background: var(--red); color: white; border: none; border-radius: 8px; padding: 11px 24px; font-family: 'Barlow Condensed', sans-serif; font-size: 15px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; transition: background 0.2s; width: 100%; margin-top: 4px; }
+  .btn-add:hover { background: var(--red-light); }
+  .btn-add:disabled { background: #ccc; cursor: not-allowed; }
+
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .section-title { font-family: 'Bebas Neue', sans-serif; font-size: 20px; letter-spacing: 2px; color: #555; }
+
+  .task-list { display: flex; flex-direction: column; gap: 8px; }
+  .task-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; display: flex; align-items: flex-start; gap: 12px; transition: all 0.2s; animation: slideIn 0.2s ease; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+  .task-card:hover { border-color: #ccc; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+  .task-card.done { opacity: 0.5; }
+
+  .task-checkbox { width: 20px; height: 20px; border: 2px solid #ccc; border-radius: 50%; cursor: pointer; flex-shrink: 0; margin-top: 2px; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+  .task-checkbox:hover { border-color: var(--red); }
+  .task-checkbox.checked { background: var(--red); border-color: var(--red); }
+  .task-checkbox.checked::after { content: '✓'; color: white; font-size: 11px; font-weight: bold; }
+
+  .task-body { flex: 1; min-width: 0; }
+  .task-title { font-size: 15px; font-weight: 600; line-height: 1.3; margin-bottom: 4px; color: var(--text); }
+  .task-desc { font-size: 13px; color: #777; line-height: 1.4; margin-bottom: 6px; }
+  .task-card.done .task-title { text-decoration: line-through; color: #aaa; }
+  .task-meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+
+  .tag { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .tag-category { background: #f0f0f0; color: #666; border: 1px solid #ddd; }
+  .tag-high { background: #fff0f0; color: #cc2222; border: 1px solid #ffcccc; }
+  .tag-medium { background: #fffbf0; color: #aa7700; border: 1px solid #ffe8aa; }
+  .tag-low { background: #f0fff4; color: #226633; border: 1px solid #aaddbb; }
+  .tag-person { background: #f0f4ff; color: #2255cc; border: 1px solid #c0ccff; }
+
+  .btn-delete { background: none; border: none; color: #ccc; cursor: pointer; font-size: 16px; padding: 4px; border-radius: 4px; transition: color 0.2s; flex-shrink: 0; }
+  .btn-delete:hover { color: var(--red); }
+
+  .empty-state { text-align: center; padding: 60px 20px; color: #aaa; }
+  .empty-state .icon { font-size: 40px; margin-bottom: 12px; }
+  .loading { text-align: center; padding: 40px; color: #aaa; }
+  .spinner { width: 32px; height: 32px; border: 3px solid #eee; border-top-color: var(--red); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .completed-toggle { background: none; border: 1px solid var(--border); color: #999; border-radius: 8px; padding: 6px 14px; font-family: 'Barlow', sans-serif; font-size: 13px; cursor: pointer; transition: all 0.2s; }
+  .completed-toggle:hover { border-color: #999; color: #555; }
+  .divider { border: none; border-top: 1px solid var(--border); margin: 28px 0; }
+  .person-info { margin-bottom:16px; padding:10px 14px; background:#f0f4ff; border:1px solid #c0ccff; border-radius:8px; font-size:13px; color:#2255cc; }
+
+  @media (max-width: 600px) {
+    .form-row { grid-template-columns: 1fr; }
+    main { padding: 16px; }
+    header { padding: 0 16px; }
+    .filter-bar { padding: 8px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-circle">SCP</div>
+  <div class="header-title">
+    <h1>SC Polonia Wiesbaden</h1>
+    <p>Panel Zarządu — Lista Zadań</p>
+  </div>
+  <div class="header-status">
+    <div class="status-dot" id="statusDot"></div>
+    <span id="statusText">Łączenie...</span>
+  </div>
+</header>
+
+<div class="filter-bar">
+  <span class="filter-label">👤 Osoba:</span>
+  <div class="stat-pill active-person" data-person="all" onclick="setPersonFilter('all')">Wszyscy</div>
+  <div class="stat-pill" data-person="Adam" onclick="setPersonFilter('Adam')">Adam</div>
+  <div class="stat-pill" data-person="Rafał" onclick="setPersonFilter('Rafał')">Rafał</div>
+  <div class="stat-pill" data-person="Kamil" onclick="setPersonFilter('Kamil')">Kamil</div>
+  <div class="stat-pill" data-person="Irek" onclick="setPersonFilter('Irek')">Irek</div>
+  <div class="stat-pill" data-person="Damian" onclick="setPersonFilter('Damian')">Damian</div>
+  <div class="stat-pill" data-person="none" onclick="setPersonFilter('none')" style="border-style:dashed">Nieprzypisane</div>
+</div>
+
+<div class="filter-bar">
+  <span class="filter-label">📂 Kategoria:</span>
+  <div class="stat-pill active" data-filter="all" onclick="setFilter('all')">Wszystkie <span class="count" id="countAll">0</span></div>
+  <div class="stat-pill" data-filter="Zawodnicy" onclick="setFilter('Zawodnicy')">⚽ Zawodnicy <span class="count" id="countZawodnicy">0</span></div>
+  <div class="stat-pill" data-filter="Sponsorzy" onclick="setFilter('Sponsorzy')">💼 Sponsorzy <span class="count" id="countSponsory">0</span></div>
+  <div class="stat-pill" data-filter="Mecze" onclick="setFilter('Mecze')">🏟️ Mecze <span class="count" id="countMecze">0</span></div>
+  <div class="stat-pill" data-filter="Organizacja" onclick="setFilter('Organizacja')">📋 Organizacja <span class="count" id="countOrganizacja">0</span></div>
+  <div class="stat-pill" data-filter="Social media" onclick="setFilter('Social media')">📱 Social media <span class="count" id="countSocial">0</span></div>
+  <div class="stat-pill" data-filter="HFV / Verband" onclick="setFilter('HFV / Verband')">🏛️ HFV / Verband <span class="count" id="countHFV">0</span></div>
+</div>
+
+<main>
+  <div class="add-task-card">
+    <h2>➕ Dodaj nowe zadanie</h2>
+    <div class="form-row single">
+      <input type="text" id="taskTitle" placeholder="Tytuł zadania..." maxlength="200">
+    </div>
+    <div class="form-row single">
+      <textarea id="taskDesc" placeholder="Opis zadania (opcjonalnie)..." maxlength="1000"></textarea>
+    </div>
+    <div class="form-row">
+      <select id="taskCategory">
+        <option value="">— Kategoria —</option>
+        <option>Zawodnicy</option>
+        <option>Sponsorzy</option>
+        <option>Mecze</option>
+        <option>Organizacja</option>
+        <option>Social media</option>
+        <option>HFV / Verband</option>
+      </select>
+      <select id="taskPriority">
+        <option value="">— Priorytet —</option>
+        <option value="Wysoki">🔴 Wysoki</option>
+        <option value="Średni">🟡 Średni</option>
+        <option value="Niski">🟢 Niski</option>
+      </select>
+    </div>
+    <div class="form-row single">
+      <select id="taskPerson">
+        <option value="">— Przypisz do osoby (opcjonalnie) —</option>
+        <option>Adam</option>
+        <option>Rafał</option>
+        <option>Kamil</option>
+        <option>Irek</option>
+        <option>Damian</option>
+      </select>
+    </div>
+    <button class="btn-add" id="addBtn" onclick="addTask()">Dodaj zadanie</button>
+  </div>
+
+  <div id="taskSection">
+    <div class="loading"><div class="spinner"></div>Ładowanie zadań...</div>
+  </div>
+</main>
+
+<script>
+// PWA - manifest w kodzie
+const manifestData = {
+  name: "SC Polonia Wiesbaden — Zarząd",
+  short_name: "Polonia ToDo",
+  description: "Lista zadań zarządu SC Polonia Wiesbaden",
+  start_url: "./polonia-todo.html",
+  display: "standalone",
+  background_color: "#ffffff",
+  theme_color: "#CC0000",
+  icons: [{
+    src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Ccircle cx='96' cy='96' r='96' fill='%23CC0000'/%3E%3Ctext x='96' y='115' font-family='Arial Black' font-size='52' font-weight='900' fill='white' text-anchor='middle'%3ESCP%3C/text%3E%3C/svg%3E",
+    sizes: "192x192",
+    type: "image/svg+xml",
+    purpose: "any maskable"
+  }]
+};
+const blob = new Blob([JSON.stringify(manifestData)], {type: 'application/json'});
+const manifestUrl = URL.createObjectURL(blob);
+const link = document.createElement('link');
+link.rel = 'manifest';
+link.href = manifestUrl;
+document.head.appendChild(link);
+
+// Supabase
+const SUPABASE_URL = 'https://jesnwpxgolawacyvtbde.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Implc253cHhnb2xhd2FjeXZ0YmRlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA1NjQ5MzIsImV4cCI6MjA5NjE0MDkzMn0.shZdgwMRsGbIO9rHN20iEvnp7wbOovkYPzkDs3ff1fU';
+const { createClient } = supabase;
+const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let allTasks = [], currentFilter = 'all', currentPerson = 'all', showCompleted = false;
+
+function setStatus(live) {
+  document.getElementById('statusDot').className = 'status-dot' + (live ? ' live' : '');
+  document.getElementById('statusText').textContent = live ? 'Na żywo' : 'Błąd połączenia';
+}
+
+async function loadTasks() {
+  try {
+    const { data, error } = await db.from('tasks').select('*').order('created_at', { ascending: false });
+    if (error) throw error;
+    allTasks = data || [];
+    setStatus(true);
+    renderAll();
+  } catch (e) {
+    setStatus(false);
+    document.getElementById('taskSection').innerHTML = `<div class="empty-state"><div class="icon">⚠️</div><p>Błąd połączenia.<br>${e.message}</p></div>`;
+  }
+}
+
+function renderAll() { updateCounts(); renderTasks(); }
+
+function updateCounts() {
+  let base = allTasks.filter(t => !t.completed);
+  if (currentPerson === 'none') base = base.filter(t => !t.assigned_to);
+  else if (currentPerson !== 'all') base = base.filter(t => t.assigned_to === currentPerson);
+  document.getElementById('countAll').textContent = base.length;
+  document.getElementById('countZawodnicy').textContent = base.filter(t => t.category === 'Zawodnicy').length;
+  document.getElementById('countSponsory').textContent = base.filter(t => t.category === 'Sponsorzy').length;
+  document.getElementById('countMecze').textContent = base.filter(t => t.category === 'Mecze').length;
+  document.getElementById('countOrganizacja').textContent = base.filter(t => t.category === 'Organizacja').length;
+  document.getElementById('countSocial').textContent = base.filter(t => t.category === 'Social media').length;
+  document.getElementById('countHFV').textContent = base.filter(t => t.category === 'HFV / Verband').length;
+}
+
+function setFilter(f) {
+  currentFilter = f;
+  document.querySelectorAll('[data-filter]').forEach(p => p.classList.toggle('active', p.dataset.filter === f));
+  renderTasks();
+}
+
+function setPersonFilter(p) {
+  currentPerson = p;
+  document.querySelectorAll('[data-person]').forEach(el => el.classList.toggle('active-person', el.dataset.person === p));
+  renderAll();
+}
+
+function getFiltered() {
+  let tasks = allTasks;
+  if (currentFilter !== 'all') tasks = tasks.filter(t => t.category === currentFilter);
+  if (currentPerson === 'none') tasks = tasks.filter(t => !t.assigned_to);
+  else if (currentPerson !== 'all') tasks = tasks.filter(t => t.assigned_to === currentPerson);
+  return tasks;
+}
+
+function renderTasks() {
+  const filtered = getFiltered();
+  const active = filtered.filter(t => !t.completed);
+  const done = filtered.filter(t => t.completed);
+  let html = '';
+  if (currentPerson !== 'all') {
+    const name = currentPerson === 'none' ? 'Nieprzypisane' : currentPerson;
+    html += `<div class="person-info">👤 Zadania: <strong>${name}</strong> — aktywnych: <strong>${active.length}</strong>, ukończonych: <strong>${done.length}</strong></div>`;
+  }
+  if (active.length === 0) {
+    html += `<div class="empty-state"><div class="icon">✅</div><p>Brak aktywnych zadań.</p></div>`;
+  } else {
+    html += `<div class="task-list">${active.map(taskHTML).join('')}</div>`;
+  }
+  if (done.length > 0) {
+    html += `<hr class="divider"><div class="section-header">
+      <span class="section-title">Zrobione (${done.length})</span>
+      <button class="completed-toggle" onclick="toggleCompleted()">${showCompleted ? 'Ukryj' : 'Pokaż'}</button>
+    </div>`;
+    if (showCompleted) html += `<div class="task-list">${done.map(taskHTML).join('')}</div>`;
+  }
+  document.getElementById('taskSection').innerHTML = html;
+}
+
+function taskHTML(t) {
+  const pClass = t.priority === 'Wysoki' ? 'tag-high' : t.priority === 'Średni' ? 'tag-medium' : 'tag-low';
+  return `<div class="task-card ${t.completed ? 'done' : ''}">
+    <div class="task-checkbox ${t.completed ? 'checked' : ''}" onclick="toggleTask('${t.id}', ${t.completed})"></div>
+    <div class="task-body">
+      <div class="task-title">${escHtml(t.title)}</div>
+      ${t.description ? `<div class="task-desc">${escHtml(t.description)}</div>` : ''}
+      <div class="task-meta">
+        <span class="tag tag-category">${escHtml(t.category)}</span>
+        ${t.priority ? `<span class="tag ${pClass}">${escHtml(t.priority)}</span>` : ''}
+        ${t.assigned_to ? `<span class="tag tag-person">👤 ${escHtml(t.assigned_to)}</span>` : ''}
+      </div>
+    </div>
+    <button class="btn-delete" onclick="deleteTask('${t.id}')" title="Usuń">✕</button>
+  </div>`;
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function toggleCompleted() { showCompleted = !showCompleted; renderTasks(); }
+
+async function addTask() {
+  const title = document.getElementById('taskTitle').value.trim();
+  const description = document.getElementById('taskDesc').value.trim();
+  const category = document.getElementById('taskCategory').value;
+  const priority = document.getElementById('taskPriority').value;
+  const assigned_to = document.getElementById('taskPerson').value;
+  if (!title) { alert('Wpisz tytuł zadania!'); return; }
+  if (!category) { alert('Wybierz kategorię!'); return; }
+  if (!priority) { alert('Wybierz priorytet!'); return; }
+  const btn = document.getElementById('addBtn');
+  btn.disabled = true; btn.textContent = 'Dodawanie...';
+  try {
+    const { data, error } = await db.from('tasks').insert([{ title, description: description || null, category, priority, assigned_to: assigned_to || null }]).select();
+    if (error) throw error;
+    allTasks.unshift(data[0]);
+    document.getElementById('taskTitle').value = '';
+    document.getElementById('taskDesc').value = '';
+    document.getElementById('taskCategory').value = '';
+    document.getElementById('taskPriority').value = '';
+    document.getElementById('taskPerson').value = '';
+    renderAll();
+  } catch (e) { alert('Błąd: ' + e.message); }
+  btn.disabled = false; btn.textContent = 'Dodaj zadanie';
+}
+
+async function toggleTask(id, currentDone) {
+  const { error } = await db.from('tasks').update({ completed: !currentDone }).eq('id', id);
+  if (!error) { const t = allTasks.find(t => t.id === id); if (t) t.completed = !currentDone; renderAll(); }
+}
+
+async function deleteTask(id) {
+  if (!confirm('Usunąć to zadanie?')) return;
+  const { error } = await db.from('tasks').delete().eq('id', id);
+  if (!error) { allTasks = allTasks.filter(t => t.id !== id); renderAll(); }
+}
+
+db.channel('tasks-channel')
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, () => { loadTasks(); })
+  .subscribe();
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.activeElement.id === 'taskTitle') addTask();
+});
+
+loadTasks();
+</script>
+</body>
+</html>
