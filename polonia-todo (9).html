@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#CC0000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Polonia ToDo">
+<title>SC Polonia Wiesbaden — Zarząd ToDo</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --red: #CC0000; --red-light: #ff2222;
+    --bg: #f0f0f0; --bg2: #ffffff; --bg3: #f5f5f5;
+    --border: #ddd; --text: #1a1a1a; --text2: #444;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { font-family: 'Barlow', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* HEADER */
+  header {
+    background: #1a1a1a; border-bottom: 3px solid var(--red);
+    padding: 0 16px; display: flex; align-items: center; gap: 12px;
+    height: 64px; position: sticky; top: 0; z-index: 100;
+  }
+  .logo-circle { width: 42px; height: 42px; background: var(--red); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'Bebas Neue', sans-serif; font-size: 15px; color: white; flex-shrink: 0; }
+  .header-title h1 { font-family: 'Bebas Neue', sans-serif; font-size: 20px; letter-spacing: 2px; color: white; line-height: 1; }
+  .header-title p { font-size: 10px; color: #aaa; letter-spacing: 1px; text-transform: uppercase; }
+  .header-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #444; }
+  .status-dot.live { background: #22cc66; box-shadow: 0 0 6px #22cc66; }
+  .btn-icon { background: none; border: 1px solid #444; color: #aaa; border-radius: 6px; padding: 5px 9px; cursor: pointer; font-size: 13px; }
+  .user-badge { background: var(--red); color: white; border-radius: 16px; padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+
+  /* FILTER BARS */
+  .filter-bar { background: var(--bg2); padding: 8px 16px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--border); overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .filter-bar::-webkit-scrollbar { display: none; }
+  .filter-label { font-size: 10px; color: #999; text-transform: uppercase; letter-spacing: 1px; white-space: nowrap; font-weight: 700; }
+  .pill { background: var(--bg3); border: 1px solid var(--border); border-radius: 20px; padding: 5px 12px; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 5px; cursor: pointer; white-space: nowrap; color: var(--text2); -webkit-user-select: none; user-select: none; }
+  .pill:active { opacity: 0.7; }
+  .pill.active { border-color: var(--red); color: var(--red); background: #fff0f0; }
+  .pill.active-person { border-color: #2255cc; color: #2255cc; background: #f0f4ff; }
+  .pill .cnt { background: var(--red); color: white; border-radius: 10px; padding: 1px 6px; font-size: 10px; min-width: 18px; text-align: center; }
+
+  /* MAIN */
+  main { max-width: 700px; margin: 0 auto; padding: 16px; }
+
+  /* SORT BAR */
+  .sort-bar { display: flex; gap: 8px; margin-bottom: 16px; align-items: center; flex-wrap: wrap; }
+  .sort-label { font-size: 11px; color: #999; text-transform: uppercase; letter-spacing: 1px; font-weight: 700; }
+  .sort-btn { background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; padding: 4px 12px; font-size: 12px; font-weight: 600; cursor: pointer; color: var(--text2); }
+  .sort-btn.active { border-color: var(--red); color: var(--red); background: #fff0f0; }
+
+  /* ADD FORM */
+  .add-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+  .add-card h2 { font-family: 'Barlow Condensed', sans-serif; font-size: 14px; letter-spacing: 1px; text-transform: uppercase; color: #999; margin-bottom: 12px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .form-row.single { grid-template-columns: 1fr; }
+  input[type=text], input[type=date], select, textarea {
+    background: var(--bg3); border: 1px solid var(--border); border-radius: 8px;
+    color: var(--text); padding: 9px 12px; font-family: 'Barlow', sans-serif;
+    font-size: 14px; width: 100%; outline: none;
+    -webkit-appearance: none; appearance: none;
+  }
+  input[type=date] { -webkit-appearance: none; appearance: none; }
+  input:focus, select:focus, textarea:focus { border-color: var(--red); background: white; }
+  input::placeholder, textarea::placeholder { color: #bbb; }
+  textarea { resize: vertical; min-height: 64px; line-height: 1.5; }
+  select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23999' stroke-width='1.5' fill='none'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; padding-right: 28px; }
+  .btn-add { background: var(--red); color: white; border: none; border-radius: 8px; padding: 11px; font-family: 'Barlow Condensed', sans-serif; font-size: 15px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; width: 100%; margin-top: 4px; }
+  .btn-add:disabled { background: #ccc; }
+
+  /* TASK CARDS */
+  .task-list { display: flex; flex-direction: column; gap: 8px; }
+  .task-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: flex; gap: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+  .task-card.done { opacity: 0.5; }
+  .task-card.overdue { border-left: 3px solid #cc2222; }
+
+  .task-check { width: 22px; height: 22px; border: 2px solid #ccc; border-radius: 50%; cursor: pointer; flex-shrink: 0; margin-top: 1px; display: flex; align-items: center; justify-content: center; -webkit-user-select: none; user-select: none; }
+  .task-check.checked { background: var(--red); border-color: var(--red); }
+  .task-check.checked::after { content: '✓'; color: white; font-size: 12px; font-weight: bold; }
+
+  .task-body { flex: 1; min-width: 0; cursor: pointer; }
+  .task-title { font-size: 14px; font-weight: 600; line-height: 1.3; margin-bottom: 3px; }
+  .task-card.done .task-title { text-decoration: line-through; color: #aaa; }
+  .task-desc-preview { font-size: 12px; color: #888; margin-bottom: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .task-meta { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+  .task-footer { font-size: 10px; color: #bbb; margin-top: 5px; }
+
+  .tag { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap; }
+  .tag-cat { background: #f0f0f0; color: #666; border: 1px solid #ddd; }
+  .tag-high { background: #fff0f0; color: #cc2222; border: 1px solid #ffcccc; }
+  .tag-medium { background: #fffbf0; color: #aa7700; border: 1px solid #ffe8aa; }
+  .tag-low { background: #f0fff4; color: #226633; border: 1px solid #aaddbb; }
+  .tag-person { background: #f0f4ff; color: #2255cc; border: 1px solid #c0ccff; }
+  .tag-due-ok { background: #f0fff4; color: #226633; border: 1px solid #aaddbb; }
+  .tag-due-soon { background: #fffbf0; color: #aa7700; border: 1px solid #ffe8aa; }
+  .tag-overdue { background: #fff0f0; color: #cc2222; border: 1px solid #ffcccc; }
+
+  .task-actions { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+  .btn-edit { background: none; border: 1px solid #ddd; color: #888; border-radius: 6px; padding: 4px 8px; cursor: pointer; font-size: 12px; white-space: nowrap; }
+  .btn-edit:active { background: #f0f0f0; }
+  .btn-del { background: none; border: none; color: #ddd; cursor: pointer; font-size: 16px; padding: 2px 4px; }
+  .btn-del:active { color: var(--red); }
+
+  /* SECTION */
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; margin-top: 4px; }
+  .section-title { font-family: 'Bebas Neue', sans-serif; font-size: 18px; letter-spacing: 2px; color: #666; }
+  .btn-toggle { background: none; border: 1px solid var(--border); color: #999; border-radius: 8px; padding: 5px 12px; font-size: 12px; cursor: pointer; }
+  .divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+  .person-info { margin-bottom: 12px; padding: 8px 12px; background: #f0f4ff; border: 1px solid #c0ccff; border-radius: 8px; font-size: 12px; color: #2255cc; }
+
+  .empty-state { text-align: center; padding: 48px 20px; color: #bbb; }
+  .empty-state .icon { font-size: 36px; margin-bottom: 10px; }
+  .loading { text-align: center; padding: 40px; color: #aaa; }
+  .spinner { width: 28px; height: 28px; border: 3px solid #eee; border-top-color: var(--red); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 10px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* MODAL */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .modal { background: white; border-radius: 14px; width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .modal-header { padding: 16px 16px 0; display: flex; justify-content: space-between; align-items: center; }
+  .modal-header h3 { font-family: 'Barlow Condensed', sans-serif; font-size: 18px; letter-spacing: 1px; text-transform: uppercase; color: #666; }
+  .modal-close { background: none; border: none; font-size: 22px; color: #aaa; cursor: pointer; padding: 4px; line-height: 1; }
+  .modal-body { padding: 16px; }
+  .modal-footer { padding: 0 16px 16px; display: flex; gap: 8px; }
+  .btn-save { background: var(--red); color: white; border: none; border-radius: 8px; padding: 10px; font-family: 'Barlow Condensed', sans-serif; font-size: 14px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; flex: 1; }
+  .btn-cancel { background: none; border: 1px solid var(--border); color: #666; border-radius: 8px; padding: 10px 16px; font-size: 14px; cursor: pointer; }
+
+  /* VIEW MODAL */
+  .view-field { margin-bottom: 12px; }
+  .view-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #aaa; margin-bottom: 3px; }
+  .view-value { font-size: 14px; color: var(--text); line-height: 1.5; }
+  .view-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+
+  /* WHO MODAL */
+  .who-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 300; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .who-box { background: white; border-radius: 16px; padding: 24px; width: 100%; max-width: 320px; text-align: center; }
+  .who-box h2 { font-family: 'Bebas Neue', sans-serif; font-size: 24px; letter-spacing: 2px; color: var(--red); margin-bottom: 6px; }
+  .who-box p { font-size: 13px; color: #888; margin-bottom: 20px; }
+  .who-buttons { display: flex; flex-direction: column; gap: 8px; }
+  .who-btn { background: var(--bg3); border: 2px solid var(--border); border-radius: 10px; padding: 12px; font-size: 15px; font-weight: 700; cursor: pointer; color: var(--text); }
+  .who-btn:active { background: #fff0f0; border-color: var(--red); color: var(--red); }
+
+  @media (max-width: 400px) {
+    .form-row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- KTO JESTEŚ MODAL -->
+<div class="who-modal" id="whoModal" style="display:none;">
+  <div class="who-box">
+    <h2>SC Polonia</h2>
+    <p>Kim jesteś? Twoje imię będzie widoczne przy zadaniach.</p>
+    <div class="who-buttons">
+      <button class="who-btn" onclick="setCurrentUser('Adam')">Adam</button>
+      <button class="who-btn" onclick="setCurrentUser('Rafał')">Rafał</button>
+      <button class="who-btn" onclick="setCurrentUser('Kamil')">Kamil</button>
+      <button class="who-btn" onclick="setCurrentUser('Irek')">Irek</button>
+      <button class="who-btn" onclick="setCurrentUser('Damian')">Damian</button>
+    </div>
+  </div>
+</div>
+
+<!-- PODGLĄD MODAL -->
+<div class="modal-overlay" id="viewModal" style="display:none;" onclick="closeViewModal(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Szczegóły zadania</h3>
+      <button class="modal-close" onclick="closeView()">✕</button>
+    </div>
+    <div class="modal-body" id="viewBody"></div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeView()">Zamknij</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDYCJA MODAL -->
+<div class="modal-overlay" id="editModal" style="display:none;" onclick="closeEditModal(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Edytuj zadanie</h3>
+      <button class="modal-close" onclick="closeEdit()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row single" style="margin-bottom:8px;">
+        <input type="text" id="editTitle" placeholder="Tytuł zadania..." maxlength="200">
+      </div>
+      <div class="form-row single" style="margin-bottom:8px;">
+        <textarea id="editDesc" placeholder="Opis zadania (opcjonalnie)..." maxlength="1000"></textarea>
+      </div>
+      <div class="form-row" style="margin-bottom:8px;">
+        <select id="editCategory">
+          <option value="">— Kategoria —</option>
+          <option>Zawodnicy</option><option>Sponsorzy</option><option>Mecze</option>
+          <option>Organizacja</option><option>Social media</option><option>HFV / Verband</option>
+        </select>
+        <select id="editPriority">
+          <option value="">— Priorytet —</option>
+          <option value="Wysoki">🔴 Wysoki</option>
+          <option value="Średni">🟡 Średni</option>
+          <option value="Niski">🟢 Niski</option>
+        </select>
+      </div>
+      <div class="form-row" style="margin-bottom:8px;">
+        <select id="editPerson">
+          <option value="">— Przypisz do osoby —</option>
+          <option>Adam</option><option>Rafał</option><option>Kamil</option><option>Irek</option><option>Damian</option>
+        </select>
+        <input type="date" id="editDueDate">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeEdit()">Anuluj</button>
+      <button class="btn-save" onclick="saveEdit()">Zapisz zmiany</button>
+    </div>
+  </div>
+</div>
+
+<header>
+  <div class="logo-circle">SCP</div>
+  <div class="header-title">
+    <h1>SC Polonia Wiesbaden</h1>
+    <p>Panel Zarządu</p>
+  </div>
+  <div class="header-right">
+    <div class="status-dot" id="statusDot"></div>
+    <button class="btn-icon" onclick="manualRefresh()" title="Odśwież">🔄</button>
+    <div class="user-badge" id="userBadge" onclick="changeUser()">...</div>
+  </div>
+</header>
+
+<div class="filter-bar">
+  <span class="filter-label">👤</span>
+  <div class="pill active-person" data-person="all" onclick="setPersonFilter('all')">Wszyscy</div>
+  <div class="pill" data-person="Adam" onclick="setPersonFilter('Adam')">Adam</div>
+  <div class="pill" data-person="Rafał" onclick="setPersonFilter('Rafał')">Rafał</div>
+  <div class="pill" data-person="Kamil" onclick="setPersonFilter('Kamil')">Kamil</div>
+  <div class="pill" data-person="Irek" onclick="setPersonFilter('Irek')">Irek</div>
+  <div class="pill" data-person="Damian" onclick="setPersonFilter('Damian')">Damian</div>
+  <div class="pill" data-person="none" onclick="setPersonFilter('none')" style="border-style:dashed">Nieprzyp.</div>
+</div>
+
+<div class="filter-bar">
+  <span class="filter-label">📂</span>
+  <div class="pill active" data-filter="all" onclick="setFilter('all')">Wszystkie <span class="cnt" id="cAll">0</span></div>
+  <div class="pill" data-filter="Zawodnicy" onclick="setFilter('Zawodnicy')">⚽ <span class="cnt" id="cZaw">0</span></div>
+  <div class="pill" data-filter="Sponsorzy" onclick="setFilter('Sponsorzy')">💼 <span class="cnt" id="cSpo">0</span></div>
+  <div class="pill" data-filter="Mecze" onclick="setFilter('Mecze')">🏟️ <span class="cnt" id="cMec">0</span></div>
+  <div class="pill" data-filter="Organizacja" onclick="setFilter('Organizacja')">📋 <span class="cnt" id="cOrg">0</span></div>
+  <div class="pill" data-filter="Social media" onclick="setFilter('Social media')">📱 <span class="cnt" id="cSoc">0</span></div>
+  <div class="pill" data-filter="HFV / Verband" onclick="setFilter('HFV / Verband')">🏛️ <span class="cnt" id="cHFV">0</span></div>
+</div>
+
+<main>
+  <div class="sort-bar">
+    <span class="sort-label">Sortuj:</span>
+    <button class="sort-btn active" data-sort="date_added" onclick="setSort('date_added')">Dodane</button>
+    <button class="sort-btn" data-sort="due_date" onclick="setSort('due_date')">Termin</button>
+    <button class="sort-btn" data-sort="priority" onclick="setSort('priority')">Priorytet</button>
+  </div>
+
+  <div class="add-card">
+    <h2>➕ Nowe zadanie</h2>
+    <div class="form-row single">
+      <input type="text" id="taskTitle" placeholder="Tytuł zadania..." maxlength="200">
+    </div>
+    <div class="form-row single">
+      <textarea id="taskDesc" placeholder="Opis (opcjonalnie)..." maxlength="1000"></textarea>
+    </div>
+    <div class="form-row">
+      <select id="taskCategory">
+        <option value="">— Kategoria —</option>
+        <option>Zawodnicy</option><option>Sponsorzy</option><option>Mecze</option>
+        <option>Organizacja</option><option>Social media</option><option>HFV / Verband</option>
+      </select>
+      <select id="taskPriority">
+        <option value="">— Priorytet —</option>
+        <option value="Wysoki">🔴 Wysoki</option>
+        <option value="Średni">🟡 Średni</option>
+        <option value="Niski">🟢 Niski</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <select id="taskPerson">
+        <option value="">— Przypisz do osoby —</option>
+        <option>Adam</option><option>Rafał</option><option>Kamil</option><option>Irek</option><option>Damian</option>
+      </select>
+      <input type="date" id="taskDueDate">
+    </div>
+    <button class="btn-add" id="addBtn" onclick="addTask()">Dodaj zadanie</button>
+  </div>
+
+  <div id="taskSection">
+    <div class="loading"><div class="spinner"></div>Ładowanie...</div>
+  </div>
+</main>
+
+<script>
+const SUPABASE_URL = 'https://jesnwpxgolawacyvtbde.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Implc253cHhnb2xhd2FjeXZ0YmRlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA1NjQ5MzIsImV4cCI6MjA5NjE0MDkzMn0.shZdgwMRsGbIO9rHN20iEvnp7wbOovkYPzkDs3ff1fU';
+const { createClient } = supabase;
+const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let allTasks = [], currentFilter = 'all', currentPerson = 'all', showCompleted = false;
+let currentSort = 'date_added', currentUser = null, editingId = null;
+
+// USER
+function setCurrentUser(name) {
+  currentUser = name;
+  localStorage.setItem('polonia_user', name);
+  document.getElementById('whoModal').style.display = 'none';
+  document.getElementById('userBadge').textContent = name;
+}
+function changeUser() {
+  document.getElementById('whoModal').style.display = 'flex';
+}
+function initUser() {
+  const saved = localStorage.getItem('polonia_user');
+  if (saved) {
+    currentUser = saved;
+    document.getElementById('userBadge').textContent = saved;
+  } else {
+    document.getElementById('whoModal').style.display = 'flex';
+    document.getElementById('userBadge').textContent = '?';
+  }
+}
+
+// STATUS
+function setStatus(live) {
+  document.getElementById('statusDot').className = 'status-dot' + (live ? ' live' : '');
+}
+
+// LOAD
+async function loadTasks() {
+  try {
+    const { data, error } = await db.from('tasks').select('*').order('created_at', { ascending: false });
+    if (error) throw error;
+    allTasks = data || [];
+    setStatus(true);
+    renderAll();
+  } catch(e) {
+    setStatus(false);
+    document.getElementById('taskSection').innerHTML = `<div class="empty-state"><div class="icon">⚠️</div><p>Błąd połączenia.<br>${e.message}</p></div>`;
+  }
+}
+
+async function manualRefresh() {
+  const btn = document.querySelector('[onclick="manualRefresh()"]');
+  if(btn) btn.textContent = '⏳';
+  await loadTasks();
+  if(btn) btn.textContent = '🔄';
+}
+
+// SORT
+function setSort(s) {
+  currentSort = s;
+  document.querySelectorAll('[data-sort]').forEach(b => b.classList.toggle('active', b.dataset.sort === s));
+  renderTasks();
+}
+
+function sortTasks(tasks) {
+  const pOrder = { 'Wysoki': 0, 'Średni': 1, 'Niski': 2, '': 3 };
+  if (currentSort === 'priority') {
+    return [...tasks].sort((a,b) => (pOrder[a.priority]||3) - (pOrder[b.priority]||3));
+  }
+  if (currentSort === 'due_date') {
+    return [...tasks].sort((a,b) => {
+      if (!a.due_date && !b.due_date) return 0;
+      if (!a.due_date) return 1;
+      if (!b.due_date) return -1;
+      return new Date(a.due_date) - new Date(b.due_date);
+    });
+  }
+  return tasks;
+}
+
+// COUNTS
+function renderAll() { updateCounts(); renderTasks(); }
+
+function updateCounts() {
+  let base = allTasks.filter(t => !t.completed);
+  if (currentPerson === 'none') base = base.filter(t => !t.assigned_to);
+  else if (currentPerson !== 'all') base = base.filter(t => t.assigned_to === currentPerson);
+  document.getElementById('cAll').textContent = base.length;
+  document.getElementById('cZaw').textContent = base.filter(t => t.category === 'Zawodnicy').length;
+  document.getElementById('cSpo').textContent = base.filter(t => t.category === 'Sponsorzy').length;
+  document.getElementById('cMec').textContent = base.filter(t => t.category === 'Mecze').length;
+  document.getElementById('cOrg').textContent = base.filter(t => t.category === 'Organizacja').length;
+  document.getElementById('cSoc').textContent = base.filter(t => t.category === 'Social media').length;
+  document.getElementById('cHFV').textContent = base.filter(t => t.category === 'HFV / Verband').length;
+}
+
+function setFilter(f) {
+  currentFilter = f;
+  document.querySelectorAll('[data-filter]').forEach(p => p.classList.toggle('active', p.dataset.filter === f));
+  renderTasks();
+}
+
+function setPersonFilter(p) {
+  currentPerson = p;
+  document.querySelectorAll('[data-person]').forEach(el => el.classList.toggle('active-person', el.dataset.person === p));
+  renderAll();
+}
+
+function getFiltered() {
+  let tasks = allTasks;
+  if (currentFilter !== 'all') tasks = tasks.filter(t => t.category === currentFilter);
+  if (currentPerson === 'none') tasks = tasks.filter(t => !t.assigned_to);
+  else if (currentPerson !== 'all') tasks = tasks.filter(t => t.assigned_to === currentPerson);
+  return tasks;
+}
+
+function renderTasks() {
+  const filtered = getFiltered();
+  const active = sortTasks(filtered.filter(t => !t.completed));
+  const done = sortTasks(filtered.filter(t => t.completed));
+  let html = '';
+
+  if (currentPerson !== 'all') {
+    const name = currentPerson === 'none' ? 'Nieprzypisane' : currentPerson;
+    html += `<div class="person-info">👤 <strong>${name}</strong> — aktywnych: <strong>${active.length}</strong>, ukończonych: <strong>${done.length}</strong></div>`;
+  }
+
+  if (active.length === 0) {
+    html += `<div class="empty-state"><div class="icon">✅</div><p>Brak aktywnych zadań.</p></div>`;
+  } else {
+    html += `<div class="task-list">${active.map(t => taskHTML(t, false)).join('')}</div>`;
+  }
+
+  if (done.length > 0) {
+    html += `<hr class="divider"><div class="section-header">
+      <span class="section-title">Zrobione (${done.length})</span>
+      <button class="btn-toggle" onclick="toggleCompleted()">${showCompleted ? 'Ukryj' : 'Pokaż'}</button>
+    </div>`;
+    if (showCompleted) html += `<div class="task-list">${done.map(t => taskHTML(t, true)).join('')}</div>`;
+  }
+
+  document.getElementById('taskSection').innerHTML = html;
+}
+
+// HELPERS
+function formatDate(d) {
+  if (!d) return '';
+  const date = new Date(d + 'T00:00:00');
+  return date.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+function dueClass(d) {
+  if (!d) return '';
+  const today = new Date(); today.setHours(0,0,0,0);
+  const due = new Date(d + 'T00:00:00');
+  const diff = (due - today) / 86400000;
+  if (diff < 0) return 'tag-overdue';
+  if (diff <= 3) return 'tag-due-soon';
+  return 'tag-due-ok';
+}
+function pClass(p) {
+  return p === 'Wysoki' ? 'tag-high' : p === 'Średni' ? 'tag-medium' : 'tag-low';
+}
+function escHtml(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function formatDateTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return d.toLocaleDateString('pl-PL') + ' ' + d.toLocaleTimeString('pl-PL', {hour:'2-digit',minute:'2-digit'});
+}
+
+// TASK HTML
+function taskHTML(t, isDone) {
+  const isOverdue = t.due_date && !t.completed && dueClass(t.due_date) === 'tag-overdue';
+  return `<div class="task-card ${isDone?'done':''} ${isOverdue?'overdue':''}">
+    <div class="task-check ${isDone?'checked':''}" onclick="toggleTask('${t.id}', ${t.completed})"></div>
+    <div class="task-body" onclick="openView('${t.id}')">
+      <div class="task-title">${escHtml(t.title)}</div>
+      ${t.description ? `<div class="task-desc-preview">${escHtml(t.description)}</div>` : ''}
+      <div class="task-meta">
+        <span class="tag tag-cat">${escHtml(t.category)}</span>
+        ${t.priority ? `<span class="tag ${pClass(t.priority)}">${escHtml(t.priority)}</span>` : ''}
+        ${t.assigned_to ? `<span class="tag tag-person">👤 ${escHtml(t.assigned_to)}</span>` : ''}
+        ${t.due_date ? `<span class="tag ${dueClass(t.due_date)}">📅 ${formatDate(t.due_date)}</span>` : ''}
+      </div>
+      <div class="task-footer">
+        ${t.added_by ? `Dodał: ${escHtml(t.added_by)}` : ''}
+        ${t.completed_by ? ` · Ukończył: ${escHtml(t.completed_by)}` : ''}
+      </div>
+    </div>
+    <div class="task-actions">
+      ${!isDone ? `<button class="btn-edit" onclick="openEdit('${t.id}')">✏️</button>` : `<button class="btn-edit" onclick="openView('${t.id}')">👁️</button>`}
+      <button class="btn-del" onclick="deleteTask('${t.id}')">✕</button>
+    </div>
+  </div>`;
+}
+
+function toggleCompleted() { showCompleted = !showCompleted; renderTasks(); }
+
+// ADD
+async function addTask() {
+  const title = document.getElementById('taskTitle').value.trim();
+  const description = document.getElementById('taskDesc').value.trim();
+  const category = document.getElementById('taskCategory').value;
+  const priority = document.getElementById('taskPriority').value;
+  const assigned_to = document.getElementById('taskPerson').value;
+  const due_date = document.getElementById('taskDueDate').value;
+
+  if (!title) { alert('Wpisz tytuł zadania!'); return; }
+  if (!category) { alert('Wybierz kategorię!'); return; }
+  if (!priority) { alert('Wybierz priorytet!'); return; }
+
+  const btn = document.getElementById('addBtn');
+  btn.disabled = true; btn.textContent = 'Dodawanie...';
+  try {
+    const { data, error } = await db.from('tasks').insert([{
+      title, description: description||null, category, priority,
+      assigned_to: assigned_to||null, due_date: due_date||null,
+      added_by: currentUser||null
+    }]).select();
+    if (error) throw error;
+    allTasks.unshift(data[0]);
+    ['taskTitle','taskDesc','taskCategory','taskPriority','taskPerson','taskDueDate'].forEach(id => {
+      document.getElementById(id).value = '';
+    });
+    renderAll();
+  } catch(e) { alert('Błąd: ' + e.message); }
+  btn.disabled = false; btn.textContent = 'Dodaj zadanie';
+}
+
+// TOGGLE
+async function toggleTask(id, currentDone) {
+  const updates = { completed: !currentDone };
+  if (!currentDone) updates.completed_by = currentUser||null;
+  else updates.completed_by = null;
+  const { error } = await db.from('tasks').update(updates).eq('id', id);
+  if (!error) {
+    const t = allTasks.find(t => t.id === id);
+    if (t) { t.completed = !currentDone; t.completed_by = !currentDone ? (currentUser||null) : null; }
+    renderAll();
+  }
+}
+
+// DELETE
+async function deleteTask(id) {
+  if (!confirm('Usunąć to zadanie?')) return;
+  const { error } = await db.from('tasks').delete().eq('id', id);
+  if (!error) { allTasks = allTasks.filter(t => t.id !== id); renderAll(); }
+}
+
+// VIEW MODAL
+function openView(id) {
+  const t = allTasks.find(t => t.id === id);
+  if (!t) return;
+  document.getElementById('viewBody').innerHTML = `
+    <div class="view-field"><div class="view-label">Tytuł</div><div class="view-value" style="font-weight:700;font-size:16px;">${escHtml(t.title)}</div></div>
+    ${t.description ? `<div class="view-field"><div class="view-label">Opis</div><div class="view-value">${escHtml(t.description)}</div></div>` : ''}
+    <div class="view-meta">
+      <span class="tag tag-cat">${escHtml(t.category)}</span>
+      ${t.priority ? `<span class="tag ${pClass(t.priority)}">${escHtml(t.priority)}</span>` : ''}
+      ${t.assigned_to ? `<span class="tag tag-person">👤 ${escHtml(t.assigned_to)}</span>` : ''}
+      ${t.due_date ? `<span class="tag ${dueClass(t.due_date)}">📅 ${formatDate(t.due_date)}</span>` : ''}
+      ${t.completed ? `<span class="tag tag-low">✅ Ukończone</span>` : ''}
+    </div>
+    <div style="margin-top:14px;font-size:11px;color:#bbb;line-height:1.8;">
+      ${t.added_by ? `<div>➕ Dodał: <strong>${escHtml(t.added_by)}</strong></div>` : ''}
+      ${t.completed_by ? `<div>✅ Ukończył: <strong>${escHtml(t.completed_by)}</strong></div>` : ''}
+      <div>🕐 Dodano: ${formatDateTime(t.created_at)}</div>
+    </div>`;
+  document.getElementById('viewModal').style.display = 'flex';
+}
+function closeView() { document.getElementById('viewModal').style.display = 'none'; }
+function closeViewModal(e) { if (e.target === document.getElementById('viewModal')) closeView(); }
+
+// EDIT MODAL
+function openEdit(id) {
+  const t = allTasks.find(t => t.id === id);
+  if (!t) return;
+  editingId = id;
+  document.getElementById('editTitle').value = t.title || '';
+  document.getElementById('editDesc').value = t.description || '';
+  document.getElementById('editCategory').value = t.category || '';
+  document.getElementById('editPriority').value = t.priority || '';
+  document.getElementById('editPerson').value = t.assigned_to || '';
+  document.getElementById('editDueDate').value = t.due_date || '';
+  document.getElementById('editModal').style.display = 'flex';
+}
+function closeEdit() { document.getElementById('editModal').style.display = 'none'; editingId = null; }
+function closeEditModal(e) { if (e.target === document.getElementById('editModal')) closeEdit(); }
+
+async function saveEdit() {
+  if (!editingId) return;
+  const title = document.getElementById('editTitle').value.trim();
+  const description = document.getElementById('editDesc').value.trim();
+  const category = document.getElementById('editCategory').value;
+  const priority = document.getElementById('editPriority').value;
+  const assigned_to = document.getElementById('editPerson').value;
+  const due_date = document.getElementById('editDueDate').value;
+  if (!title) { alert('Wpisz tytuł!'); return; }
+  if (!category) { alert('Wybierz kategorię!'); return; }
+
+  const btn = document.querySelector('.btn-save');
+  btn.textContent = 'Zapisywanie...'; btn.disabled = true;
+  try {
+    const { error } = await db.from('tasks').update({
+      title, description: description||null, category, priority: priority||null,
+      assigned_to: assigned_to||null, due_date: due_date||null
+    }).eq('id', editingId);
+    if (error) throw error;
+    const t = allTasks.find(t => t.id === editingId);
+    if (t) { t.title=title; t.description=description||null; t.category=category; t.priority=priority||null; t.assigned_to=assigned_to||null; t.due_date=due_date||null; }
+    closeEdit();
+    renderAll();
+  } catch(e) { alert('Błąd: ' + e.message); }
+  btn.textContent = 'Zapisz zmiany'; btn.disabled = false;
+}
+
+// REALTIME + AUTO REFRESH
+db.channel('tasks-ch')
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, () => loadTasks())
+  .subscribe();
+setInterval(loadTasks, 30000);
+
+// ENTER
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.activeElement.id === 'taskTitle') addTask();
+});
+
+// INIT
+initUser();
+loadTasks();
+</script>
+</body>
+</html>
